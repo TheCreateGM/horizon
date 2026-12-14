@@ -4718,6 +4718,8 @@ capabilities = ["registries"]
                 .replace('\\', "/");
             files.push((rel, std::fs::read(&entry).unwrap()));
         }
+        // Build the zip directly: Package::write_files self-validates and would
+        // refuse the over-cap archive before Package::read ever sees it.
         let manifest_text = r#"
 id = "bigmod"
 name = "Big Mod"
@@ -4726,14 +4728,18 @@ api = "0.2"
 side = "both"
 capabilities = ["registries"]
 "#;
-        let bytes = Package::write_files(
-            manifest_text,
-            &files
-                .iter()
-                .map(|(n, b)| (n.as_str(), b.as_slice()))
-                .collect::<Vec<_>>(),
-        )
-        .unwrap();
+        let bytes = {
+            use std::io::Write;
+            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file(crate::manifest::MANIFEST, options).unwrap();
+            zip.write_all(manifest_text.as_bytes()).unwrap();
+            for (name, data) in &files {
+                zip.start_file(name.as_str(), options).unwrap();
+                zip.write_all(data).unwrap();
+            }
+            zip.finish().unwrap().into_inner()
+        };
         let out = dir.with_extension("hmod");
         std::fs::write(&out, &bytes).unwrap();
         let fallback = manifest();
