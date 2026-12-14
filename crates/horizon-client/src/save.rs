@@ -4627,9 +4627,7 @@ fn put_in_place(path: &Path, temporary: &Path) -> Result<()> {
     Ok(())
 }
 mod saved_data;
-use saved_data::{
-    read_saved_data, saved_data_path, write_saved_data, write_saved_data_checked,
-};
+use saved_data::{read_saved_data, saved_data_path, write_saved_data, write_saved_data_checked};
 /// The world's generator settings: world_gen_settings.dat (26.3) or
 /// level.dat's Data.WorldGenSettings.
 pub fn world_gen_settings(world: &Path) -> Option<Tag> {
@@ -4651,9 +4649,9 @@ pub fn world_gen_settings(world: &Path) -> Option<Tag> {
 /// `spawn_pos_in_chunk` computes `chunk * 16 + 16` as an `i32`, so every
 /// tested chunk must lie in `[-134217728, 134217726]`.
 fn initial_spawn_center_in_bounds(center: [i32; 2]) -> bool {
-    center.iter().all(|&v| {
-        (-134217723..=134217721).contains(&i64::from(v).div_euclid(16))
-    })
+    center
+        .iter()
+        .all(|&v| (-134217723..=134217721).contains(&i64::from(v).div_euclid(16)))
 }
 
 /// Horizontal block coordinates at which a new Overworld spawn search begins.

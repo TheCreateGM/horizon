@@ -56,11 +56,7 @@ pub(super) fn write_saved_data(world: &Path, name: &str, data: Tag) {
 }
 /// The fallible form of [`write_saved_data`], for callers that must not report
 /// success when the file was not written.
-pub(super) fn write_saved_data_checked(
-    world: &Path,
-    name: &str,
-    data: Tag,
-) -> crate::Result<()> {
+pub(super) fn write_saved_data_checked(world: &Path, name: &str, data: Tag) -> crate::Result<()> {
     write_dat(
         &saved_data_path(world, name),
         Tag::compound([("data", data), ("DataVersion", Tag::Int(DATA_VERSION))]),
