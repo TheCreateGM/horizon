@@ -299,6 +299,9 @@ unsafe impl Sync for Instance {}
 struct SwapChain {
     // TODO: Drop order frees the SWC before the raw image pointers...?
     raw: Dxgi::IDXGISwapChain3,
+    /// The queue the swapchain was created with. `ResizeBuffers` keeps using
+    /// it, so the swapchain can't be handed to another device.
+    present_queue: Direct3D12::ID3D12CommandQueue,
     // need to associate raw image pointers with the swapchain so they can be properly released
     // when the swapchain is destroyed
     resources: Vec<Direct3D12::ID3D12Resource>,
@@ -1195,7 +1198,12 @@ impl crate::Surface for Surface {
 
         // A newly-created waitable object can be awaited `maximum_frame_latency` times before stall.
         let pending_present_count = config.maximum_frame_latency as usize;
-        let taken = self.swap_chain.write().take();
+        let mut taken = self.swap_chain.write().take();
+        // A failed configure on another device can leave its swapchain here.
+        // Release it, so that this device creates its own.
+        if let Some(sc) = taken.take_if(|sc| sc.present_queue != device.present_queue) {
+            drop(unsafe { sc.release_resources() });
+        }
         let swap_chain = match taken {
             //Note: this path doesn't properly re-initialize all of the things
             Some(sc) => {
@@ -1223,6 +1231,7 @@ impl crate::Surface for Surface {
                     {
                         *self.swap_chain.write() = Some(SwapChain {
                             raw,
+                            present_queue: device.present_queue.clone(),
                             resources,
                             waitable,
                             acquired_count: 0,
@@ -1397,6 +1406,7 @@ impl crate::Surface for Surface {
 
         *self.swap_chain.write() = Some(SwapChain {
             raw: swap_chain,
+            present_queue: device.present_queue.clone(),
             resources,
             waitable,
             acquired_count: 0,
